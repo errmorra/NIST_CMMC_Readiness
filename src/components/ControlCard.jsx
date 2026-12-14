@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Link2, CheckCircle2, Clock, Circle, StickyNote } from "lucide-react";
-import { getWeight, PARTIAL_CREDIT_IDS, SSP_GATE_ID } from "../data/sprsWeights";
+import { getWeight, statusOptions, PARTIAL_CREDIT_IDS, SSP_GATE_ID } from "../data/sprsWeights";
 
 const STATUS_CONFIG = {
   "Compliant": {
@@ -34,7 +34,8 @@ const STATUS_CONFIG = {
   },
 };
 
-const STATUS_OPTIONS = ["Not Started", "In Progress", "Compliant"];
+STATUS_CONFIG["Partially Implemented"] = STATUS_CONFIG["In Progress"];
+STATUS_CONFIG["Not Applicable"] = STATUS_CONFIG["Not Started"];
 
 const WEIGHT_STYLES = {
   5: "text-red-300 bg-red-950/50 border-red-900/50",
@@ -134,6 +135,9 @@ export default function ControlCard({ control, status, onSetStatus, wizardMode, 
             {hasNote && (
               <StickyNote size={12} className="text-amber-400/80" aria-label="Has notes" />
             )}
+            {status === "Not Applicable" && !hasNote && (
+              <span className="text-[10px] font-bold text-red-400">Justification needed</span>
+            )}
             <span className="ml-auto">
               <StatusBadge status={status} />
             </span>
@@ -225,12 +229,18 @@ export default function ControlCard({ control, status, onSetStatus, wizardMode, 
             />
           </div>
 
+          {status === "Not Applicable" && !hasNote && (
+            <p role="alert" className="text-xs text-red-400">
+              Add a written justification in Notes. Until then this counts as not met.
+            </p>
+          )}
+
           {/* Status toggle buttons */}
           <div className="flex items-center gap-2 flex-wrap" role="group" aria-label={`Set status for ${control.nistId}`}>
             <span className="text-[10px] font-bold tracking-widest text-slate-500 uppercase mr-1">
               Set Status:
             </span>
-            {STATUS_OPTIONS.map((s) => {
+            {statusOptions(control.id).map((s) => {
               const isActive = s === status;
               const optCfg = STATUS_CONFIG[s];
               return (
@@ -258,7 +268,7 @@ export default function ControlCard({ control, status, onSetStatus, wizardMode, 
       {/* Quick status bar (collapsed only) */}
       {!expanded && (
         <div className="px-4 pb-3 flex items-center gap-2 flex-wrap" role="group" aria-label={`Set status for ${control.nistId}`} onClick={(e) => e.stopPropagation()}>
-          {STATUS_OPTIONS.map((s) => {
+          {statusOptions(control.id).map((s) => {
             const isActive = s === status;
             const optCfg = STATUS_CONFIG[s];
             return (

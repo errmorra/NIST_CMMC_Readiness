@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { CONTROLS } from "../data/controls";
-import { computeSprsScore } from "../data/sprsWeights";
+import { computeSprsScore, isMet, STATUSES } from "../data/sprsWeights";
 
 const STORAGE_KEY = "cmmc_assessment_state";
 const NOTES_KEY = "cmmc_assessment_notes";
-const VALID_STATUSES = new Set(["Not Started", "In Progress", "Compliant"]);
+const VALID_STATUSES = new Set(STATUSES);
 const CONTROL_IDS = CONTROLS.map((c) => c.id);
 const CONTROL_ID_SET = new Set(CONTROL_IDS);
 
@@ -122,30 +122,29 @@ export function useAssessment() {
 
   // Aggregate stats (overall + per-family) — recomputed only when statuses change.
   const { stats, pct, familyStats, sprs } = useMemo(() => {
-    const stats = { total: 0, compliant: 0, inProgress: 0, notStarted: 0 };
+    const empty = () => ({ total: 0, compliant: 0, inProgress: 0, notStarted: 0, notApplicable: 0, met: 0 });
+    const stats = empty();
     const familyStats = {};
 
     CONTROLS.forEach((c) => {
       const s = statuses[c.id] ?? "Not Started";
-
-      stats.total += 1;
-      if (s === "Compliant") stats.compliant += 1;
-      else if (s === "In Progress") stats.inProgress += 1;
-      else stats.notStarted += 1;
-
-      if (!familyStats[c.family]) {
-        familyStats[c.family] = { total: 0, compliant: 0, inProgress: 0, notStarted: 0 };
+      familyStats[c.family] ??= empty();
+      const key =
+        s === "Compliant" ? "compliant"
+        : s === "Not Applicable" ? "notApplicable"
+        : s === "Not Started" ? "notStarted"
+        : "inProgress";
+      for (const t of [stats, familyStats[c.family]]) {
+        t.total += 1;
+        t[key] += 1;
+        if (isMet(c.id, s, notes[c.id])) t.met += 1;
       }
-      familyStats[c.family].total += 1;
-      if (s === "Compliant") familyStats[c.family].compliant += 1;
-      else if (s === "In Progress") familyStats[c.family].inProgress += 1;
-      else familyStats[c.family].notStarted += 1;
     });
 
-    const pct = stats.total > 0 ? Math.round((stats.compliant / stats.total) * 100) : 0;
-    const sprs = computeSprsScore(statuses, CONTROL_IDS);
+    const pct = Math.round((stats.met / stats.total) * 100);
+    const sprs = computeSprsScore(statuses, CONTROL_IDS, notes);
     return { stats, pct, familyStats, sprs };
-  }, [statuses]);
+  }, [statuses, notes]);
 
   return {
     getStatus, setStatus,

@@ -61,7 +61,7 @@ export default function Sidebar({ families, selectedFamily, onSelectFamily, fami
           {families.map((f) => {
             const Icon = ICON_MAP[f.icon] ?? Shield;
             const fs = familyStats[f.code] ?? { total: 0, compliant: 0, inProgress: 0, notStarted: 0 };
-            const pct = fs.total > 0 ? Math.round((fs.compliant / fs.total) * 100) : 0;
+            const pct = fs.total > 0 ? Math.round(((fs.met ?? 0) / fs.total) * 100) : 0;
             const isActive = selectedFamily === f.code;
 
             return (

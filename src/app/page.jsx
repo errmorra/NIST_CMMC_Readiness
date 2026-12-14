@@ -14,6 +14,8 @@ const STATUS_FILTERS = [
   { key: "All", label: "All" },
   { key: "Not Started", label: "Not Started", activeCls: "bg-slate-600 text-white border-slate-500" },
   { key: "In Progress", label: "In Progress", activeCls: "bg-amber-700 text-white border-amber-600" },
+  { key: "Partially Implemented", label: "Partial", activeCls: "bg-amber-700 text-white border-amber-600" },
+  { key: "Not Applicable", label: "N/A", activeCls: "bg-sky-800 text-white border-sky-700" },
   { key: "Compliant", label: "Compliant", activeCls: "bg-emerald-700 text-white border-emerald-600" },
 ];
 
@@ -52,7 +54,7 @@ export default function Dashboard() {
   }, [searchQuery, selectedFamily]);
 
   const filterCounts = useMemo(() => {
-    const counts = { "All": scopedControls.length, "Not Started": 0, "In Progress": 0, "Compliant": 0 };
+    const counts = { "All": scopedControls.length, "Not Started": 0, "In Progress": 0, "Partially Implemented": 0, "Not Applicable": 0, "Compliant": 0 };
     scopedControls.forEach((c) => { counts[getStatus(c.id)] += 1; });
     return counts;
   }, [scopedControls, getStatus]);
@@ -95,9 +97,9 @@ export default function Dashboard() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const { statuses, notes } = parseImportedReport(reader.result);
+        const { statuses, notes, dropped } = parseImportedReport(reader.result);
         const count = Object.keys(statuses).length;
-        if (!window.confirm(`Import ${count} control statuses from "${file.name}"? This replaces your current assessment.`)) {
+        if (!window.confirm(`Import ${count} control statuses from "${file.name}"? This replaces your current assessment.${dropped ? `\n\nWarning: ${dropped} unrecognized entries will be dropped.` : ""}`)) {
           return;
         }
         importState(statuses, notes);

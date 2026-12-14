@@ -15,7 +15,7 @@ export default function Header({
   onReset,
   onOpenSidebar,
 }) {
-  const { compliant, inProgress, notStarted, total } = stats;
+  const { compliant, inProgress, notStarted, notApplicable, total } = stats;
   const searchRef = useRef(null);
 
   // "/" focuses search, Escape clears it
@@ -38,13 +38,15 @@ export default function Header({
     : "from-red-500 to-amber-400";
 
   const sprsColor =
-    sprs.score >= 88 ? "text-emerald-400"
+    sprs.conditionalEligible && !sprs.sspMissing ? "text-emerald-400"
     : sprs.score >= 0 ? "text-amber-400"
     : "text-red-400";
 
   const sprsTitle = [
     `SPRS score per DoD Assessment Methodology v1.2.1 (range ${SPRS_MIN} to ${SPRS_MAX}).`,
-    "88+ may qualify for Conditional CMMC L2 status; 110 is required for final status.",
+    sprs.conditionalEligible
+      ? "Meets the score and POA&M limits for Conditional CMMC L2 status; all requirements must be met for final status."
+      : `Not eligible for Conditional CMMC L2 status: needs 88+ and no ineligible POA&M items (${sprs.poamBlockers.length} now).`,
     sprs.sspMissing ? "Note: without a System Security Plan (3.12.4) an official assessment cannot be conducted." : "",
   ].filter(Boolean).join(" ");
 
@@ -124,6 +126,8 @@ export default function Header({
               <span className="text-slate-400 font-bold ml-1">{notStarted}</span>
             </span>
           </div>
+
+          <span className="text-xs text-slate-400">N/A {notApplicable}</span>
 
           <div className="flex items-center gap-4 sm:gap-5">
             {/* SPRS score */}
