@@ -1,8 +1,8 @@
 "use client";
 
 export default function FamilyHeader({ familyName, familyCode, stats, controlCount }) {
-  const { compliant, inProgress, notStarted, total } = stats ?? { compliant: 0, inProgress: 0, notStarted: 0, total: controlCount };
-  const pct = total > 0 ? Math.round((compliant / total) * 100) : 0;
+  const { compliant, inProgress, notStarted, total, met = 0 } = stats ?? { compliant: 0, inProgress: 0, notStarted: 0, total: controlCount };
+  const pct = total > 0 ? Math.round((met / total) * 100) : 0;
 
   return (
     <div className="bg-slate-800/40 border border-slate-700/40 rounded-xl p-4 mb-4">

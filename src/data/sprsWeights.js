@@ -12,8 +12,8 @@
  *   - 3.12.4 (SSP): no point value — without a system security plan the
  *     assessment cannot be completed at all.
  *
- * In this tool, "In Progress" on 3.5.3 / 3.13.11 applies the partial -3
- * deduction; every other non-Compliant control deducts its full weight.
+ * In this tool only "Partially Implemented" on those two earns the -3.
+ * "Not Applicable" counts as met only when a written justification exists.
  */
 
 const FIVE_POINT = [
@@ -59,21 +59,38 @@ export function getWeight(id) {
   return WEIGHT_MAP.get(id) ?? 1;
 }
 
-/**
- * Compute the SPRS score from a { controlId: status } map.
- * Returns { score, deducted, sspMissing }.
- */
-export function computeSprsScore(statuses, controlIds) {
+export const STATUSES = ["Not Started", "In Progress", "Partially Implemented", "Compliant", "Not Applicable"];
+
+export function statusOptions(id) {
+  return STATUSES.filter(
+    (s) =>
+      (s !== "Partially Implemented" || PARTIAL_CREDIT_IDS.has(id)) &&
+      (s !== "Not Applicable" || id !== SSP_GATE_ID)
+  );
+}
+
+/** Requirements that can never be on a CMMC Level 2 POA&M (32 CFR 170.21). */
+const NO_POAM = new Set(["3.1.20", "3.1.22", "3.10.3", "3.10.4", "3.10.5", "3.12.4"]);
+
+export function isMet(id, status, note) {
+  if (status === "Compliant") return true;
+  return status === "Not Applicable" && id !== SSP_GATE_ID && Boolean(note?.trim());
+}
+
+export function computeSprsScore(statuses, controlIds, notes = {}) {
   let deducted = 0;
+  const poamBlockers = [];
   controlIds.forEach((id) => {
     const status = statuses[id] ?? "Not Started";
-    if (status === "Compliant") return;
-    if (PARTIAL_CREDIT_IDS.has(id) && status === "In Progress") {
-      deducted += 3;
-      return;
-    }
-    deducted += getWeight(id);
+    if (isMet(id, status, notes[id])) return;
+    const partial = PARTIAL_CREDIT_IDS.has(id) && status === "Partially Implemented";
+    const points = partial ? 3 : getWeight(id);
+    deducted += points;
+    const fipsException = id === "3.13.11" && partial;
+    if (NO_POAM.has(id) || (points > 1 && !fipsException)) poamBlockers.push(id);
   });
-  const sspMissing = (statuses[SSP_GATE_ID] ?? "Not Started") !== "Compliant";
-  return { score: SPRS_MAX - deducted, deducted, sspMissing };
+  const sspMissing = statuses[SSP_GATE_ID] !== "Compliant";
+  const score = SPRS_MAX - deducted;
+  const conditionalEligible = score >= 88 && poamBlockers.length === 0;
+  return { score, deducted, sspMissing, poamBlockers, conditionalEligible };
 }

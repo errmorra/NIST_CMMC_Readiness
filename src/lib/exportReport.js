@@ -1,7 +1,7 @@
 import { CONTROLS, FAMILIES } from "../data/controls";
-import { getWeight, SPRS_MAX, SPRS_MIN, SSP_GATE_ID } from "../data/sprsWeights";
+import { getWeight, isMet, STATUSES, SPRS_MAX, SPRS_MIN, SSP_GATE_ID } from "../data/sprsWeights";
 
-const VALID_STATUSES = new Set(["Not Started", "In Progress", "Compliant"]);
+const VALID_STATUSES = new Set(STATUSES);
 
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -27,16 +27,18 @@ function buildReport(statuses, notes, pct, stats, sprs) {
 
   const familySummary = FAMILIES.map((f) => {
     const controls = CONTROLS.filter((c) => c.family === f.code);
-    const compliant = controls.filter((c) => (statuses[c.id] ?? "Not Started") === "Compliant").length;
-    const inProgress = controls.filter((c) => (statuses[c.id] ?? "Not Started") === "In Progress").length;
+    const count = (...wanted) =>
+      controls.filter((c) => wanted.includes(statuses[c.id] ?? "Not Started")).length;
+    const met = controls.filter((c) => isMet(c.id, statuses[c.id], notes?.[c.id])).length;
     return {
       family: f.name,
       code: f.code,
       total: controls.length,
-      compliant,
-      inProgress,
-      notStarted: controls.length - compliant - inProgress,
-      pct: controls.length > 0 ? Math.round((compliant / controls.length) * 100) : 0,
+      compliant: count("Compliant"),
+      inProgress: count("In Progress", "Partially Implemented"),
+      notStarted: count("Not Started"),
+      notApplicable: count("Not Applicable"),
+      pct: Math.round((met / controls.length) * 100),
     };
   });
 
@@ -48,6 +50,7 @@ function buildReport(statuses, notes, pct, stats, sprs) {
       compliant: stats.compliant,
       inProgress: stats.inProgress,
       notStarted: stats.notStarted,
+      notApplicable: stats.notApplicable,
       total: stats.total,
     },
     sprsScore: sprs
@@ -57,6 +60,8 @@ function buildReport(statuses, notes, pct, stats, sprs) {
           min: SPRS_MIN,
           deducted: sprs.deducted,
           sspMissing: sprs.sspMissing,
+          conditionalEligible: sprs.conditionalEligible,
+          poamBlockers: sprs.poamBlockers,
           methodology: "NIST SP 800-171 DoD Assessment Methodology v1.2.1",
         }
       : undefined,
@@ -74,8 +79,10 @@ export function exportReport(statuses, pct, stats, notes, sprs) {
   triggerDownload(blob, `cmmc-readiness-${report.generatedAt.slice(0, 10)}.json`);
 }
 
-function csvEscape(value) {
-  const str = String(value ?? "");
+export function csvEscape(value) {
+  let str = String(value ?? "");
+  // Stop spreadsheet apps treating user text as a formula.
+  if (/^\s*[=+\-@]|^[\t\r]/.test(str)) str = `'${str}`;
   if (/[",\n\r]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
   return str;
 }
@@ -121,28 +128,23 @@ export function parseImportedReport(text) {
     throw new Error("The selected file does not look like a readiness report.");
   }
 
-  // Full report format: { controls: [{ nistId, status, note }] }
-  if (Array.isArray(data.controls)) {
-    const statuses = {};
-    const notes = {};
-    for (const c of data.controls) {
-      if (!c || typeof c.nistId !== "string") continue;
-      if (VALID_STATUSES.has(c.status)) statuses[c.nistId] = c.status;
-      if (typeof c.note === "string" && c.note.trim()) notes[c.nistId] = c.note;
-    }
-    if (Object.keys(statuses).length === 0) {
-      throw new Error("No recognizable control statuses were found in the file.");
-    }
-    return { statuses, notes };
-  }
-
-  // Raw statuses map: { "3.1.1": "Compliant", ... }
+  const entries = Array.isArray(data.controls)
+    ? data.controls.map((c) => [c?.nistId, c?.status, c?.note])
+    : Object.entries(data).map(([id, status]) => [id, status]);
+  const known = new Set(CONTROLS.map((c) => c.id));
   const statuses = {};
-  for (const [id, status] of Object.entries(data)) {
-    if (VALID_STATUSES.has(status)) statuses[id] = status;
+  const notes = {};
+  let dropped = 0;
+  for (const [id, status, note] of entries) {
+    if (!known.has(id) || !VALID_STATUSES.has(status)) {
+      dropped += 1;
+      continue;
+    }
+    statuses[id] = status;
+    if (typeof note === "string" && note.trim()) notes[id] = note;
   }
   if (Object.keys(statuses).length === 0) {
     throw new Error("No recognizable control statuses were found in the file.");
   }
-  return { statuses, notes: {} };
+  return { statuses, notes, dropped };
 }

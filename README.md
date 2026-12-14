@@ -6,7 +6,7 @@ An **interactive crosswalk and readiness assessment tool** for the NIST SP 800-1
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)
 ![Tailwind](https://img.shields.io/badge/Tailwind-3-38BDF8?logo=tailwindcss)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Vulnerabilities](https://img.shields.io/badge/vulnerabilities-0-brightgreen)
+![Vulnerabilities](https://img.shields.io/badge/run-npm%20audit-blue)
 
 ---
 
@@ -17,12 +17,12 @@ An **interactive crosswalk and readiness assessment tool** for the NIST SP 800-1
 | **Full Crosswalk** | All 110 NIST SP 800-171 Rev 2 controls mapped 1:1 to their CMMC Level 2 practice IDs |
 | **Sidebar Navigation** | Navigate all 14 control families (AC, AT, AU, CM, IA, IR, MA, MP, PE, PS, RA, CA, SC, SI) with per-family progress indicators |
 | **Technical ↔ Wizard Mode** | Toggle between official control text and plain-English questions for non-technical stakeholders |
-| **Real-time Status Tracking** | Mark each control as `Not Started`, `In Progress`, or `Compliant` with one click |
+| **Real-time Status Tracking** | Mark each control as `Not Started`, `In Progress`, `Compliant`, `Not Applicable` (justification required), or `Partially Implemented` (3.5.3 and 3.13.11 only) |
 | **Progress Tracker** | Live overall compliance percentage with a color-coded progress bar at the top |
 | **Per-Family Progress** | Each sidebar entry and family header shows its own completion percentage |
 | **SPRS Score Calculator** | Live DoD Assessment Methodology (v1.2.1) score — starts at 110, deducts official 5/3/1-point weights per unimplemented control, with partial credit for MFA (3.5.3) and FIPS crypto (3.13.11) and an SSP (3.12.4) gate warning |
 | **Global Search** | Instant keyword search across all 110 controls — by ID, text, or topic (e.g. "MFA", "encryption", "audit logs") — press `/` to jump to the search box |
-| **Status Filters** | Filter the control list to Not Started / In Progress / Compliant, with live counts |
+| **Status Filters** | Filter the control list to any status, with live counts |
 | **Notes & Evidence** | Attach free-text notes (evidence locations, policy references, POA&M items) to any control |
 | **Persistent State** | Assessment progress and notes are saved to `localStorage` — no backend required |
 | **JSON / CSV Export** | Download a full readiness report as structured JSON (suitable for SSP appendices) or as CSV (spreadsheet / POA&M friendly) |
@@ -198,7 +198,7 @@ Each control in `src/data/controls.js` follows this schema:
 The header shows a live **SPRS score** computed per the *NIST SP 800-171 DoD Assessment Methodology, Version 1.2.1*:
 
 - You start at **110**; each control not marked `Compliant` deducts its official weight (**5**, **3**, or **1** points), so scores range from **−203 to 110**.
-- **MFA (3.5.3)** and **FIPS-validated cryptography (3.13.11)** get the methodology's built-in partial credit: marking them `In Progress` deducts 3 points instead of 5.
+- **MFA (3.5.3)** and **FIPS-validated cryptography (3.13.11)** get the methodology's built-in partial credit: marking them `Partially Implemented` deducts 3 points instead of 5. `In Progress` deducts the full weight.
 - **The SSP (3.12.4)** carries no point value — but without one an official assessment cannot be conducted, so the header shows a **"No SSP"** warning until it is marked compliant.
 - Each control card shows its deduction weight (e.g. `−5 pts`); hover for details.
 - A score of **88+** may qualify for Conditional CMMC Level 2 status; **110** is required for final status.
